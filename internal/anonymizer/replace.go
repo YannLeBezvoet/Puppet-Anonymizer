@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -42,6 +43,8 @@ func placeholder(m match, salt []byte) string {
 	case categorySSHPublicKey:
 		keyType, _, _ := strings.Cut(m.value, " ")
 		return fmt.Sprintf("%s AAAAREDACTED%s", keyType, digest(salt, m.value, 8))
+	case categoryHash:
+		return hashPlaceholder(salt, m.value)
 	case categorySecret, categoryEntropySecret:
 		return fmt.Sprintf("REDACTED-%s", digest(salt, m.value, 8))
 	case categoryEmail:
@@ -55,16 +58,36 @@ func placeholder(m match, salt []byte) string {
 	}
 }
 
-// digest returns a short, stable, lowercase hex fingerprint of value, salted
-// so it cannot be correlated across anonymized repos without the salt.
+// digest returns a stable, lowercase hex fingerprint of value, exactly
+// length characters long, salted so it cannot be correlated across
+// anonymized repos without the salt. Additional HMAC blocks are chained in
+// as needed for lengths beyond a single SHA-256 output (64 hex chars), e.g.
+// to mimic a SHA-512 digest.
 func digest(salt []byte, value string, length int) string {
-	mac := hmac.New(sha256.New, salt)
-	mac.Write([]byte(value))
-	full := fmt.Sprintf("%x", mac.Sum(nil))
-	if length > len(full) {
-		length = len(full)
+	var out strings.Builder
+	for counter := byte(0); out.Len() < length; counter++ {
+		mac := hmac.New(sha256.New, salt)
+		mac.Write([]byte(value))
+		mac.Write([]byte{counter})
+		fmt.Fprintf(&out, "%x", mac.Sum(nil))
 	}
-	return full[:length]
+	return out.String()[:length]
+}
+
+// hexOnly matches a value made up only of hex digits, i.e. a bare digest
+// (MD5/SHA1/SHA256/SHA512) rather than a $id$salt$hash formatted one.
+var hexOnly = regexp.MustCompile(`^[0-9a-fA-F]+$`)
+
+// hashPlaceholder replaces a detected hash with a fake of identical shape:
+// a bare hex digest keeps its exact length, while a $id$salt$hash formatted
+// one keeps its id/salt/rounds prefix and only fakes the final field.
+func hashPlaceholder(salt []byte, value string) string {
+	if hexOnly.MatchString(value) {
+		return digest(salt, value, len(value))
+	}
+	idx := strings.LastIndex(value, "$")
+	prefix, tail := value[:idx+1], value[idx+1:]
+	return prefix + digest(salt, value, len(tail))
 }
 
 // fakeIPv4 derives a stable replacement address inside the RFC 5737

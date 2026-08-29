@@ -10,6 +10,7 @@ type category string
 const (
 	categoryPEMBlock      category = "pem_block"
 	categorySSHPublicKey  category = "ssh_public_key"
+	categoryHash          category = "hash"
 	categorySecret        category = "secret"
 	categoryEmail         category = "email"
 	categoryIPv4          category = "ipv4"
@@ -22,6 +23,7 @@ const (
 var categoryOrder = []category{
 	categoryPEMBlock,
 	categorySSHPublicKey,
+	categoryHash,
 	categorySecret,
 	categoryEmail,
 	categoryIPv4,
@@ -46,6 +48,14 @@ type detector struct {
 var detectors = []detector{
 	{category: categoryPEMBlock, pattern: regexp.MustCompile(`(?s)-----BEGIN [A-Z ]+-----.*?-----END [A-Z ]+-----`)},
 	{category: categorySSHPublicKey, pattern: regexp.MustCompile(`\bssh-(?:rsa|dss|ed25519|ecdsa-sha2-nistp(?:256|384|521))\s+[A-Za-z0-9+/]+={0,2}(?:\s+[^'"\s]+)?`)},
+	// glibc/Apache crypt-style password hashes: $id$salt$hash, with an
+	// optional $rounds=N$ segment (id 1=md5, 5=sha256, 6=sha512, apr1).
+	{category: categoryHash, pattern: regexp.MustCompile(`\$(?:1|5|6|apr1)\$(?:rounds=\d+\$)?[./A-Za-z0-9]+\$[./A-Za-z0-9]+`)},
+	// bcrypt: $2a$/$2b$/$2x$/$2y$ + 2-digit cost + one 53-char field.
+	{category: categoryHash, pattern: regexp.MustCompile(`\$2[abxy]\$\d{2}\$[./A-Za-z0-9]{53}`)},
+	// Bare hex digests at the canonical MD5/SHA1/SHA256/SHA512 lengths
+	// (also matches git commit SHAs, which use the same SHA1/SHA256 shape).
+	{category: categoryHash, pattern: regexp.MustCompile(`\b[0-9a-fA-F]{128}\b|\b[0-9a-fA-F]{64}\b|\b[0-9a-fA-F]{40}\b|\b[0-9a-fA-F]{32}\b`)},
 	// Matches a quoted value assigned to a key/variable whose name looks
 	// like a credential (password, token, api_key...), in both Puppet
 	// (`$x = '...'`, `x => '...'`) and Hiera/YAML (`x: '...'`) syntax.
