@@ -25,6 +25,7 @@ func run(args []string) error {
 	output := flags.String("output", "", "destination for the anonymized copy (default: <source>-anonymized)")
 	inPlace := flags.Bool("in-place", false, "anonymize the given path directly instead of writing a copy")
 	dryRun := flags.Bool("dry-run", false, "report what would be anonymized without writing anything")
+	entropy := flags.Bool("entropy", false, "also flag high-entropy quoted strings as likely secrets (noisier, more false positives)")
 	flags.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: puppet-anonymizer [flags] <path-to-repo-or-file>")
 		flags.PrintDefaults()
@@ -53,6 +54,7 @@ func run(args []string) error {
 		Output:  dest,
 		InPlace: *inPlace,
 		DryRun:  *dryRun,
+		Entropy: *entropy,
 	})
 	if err != nil {
 		return err

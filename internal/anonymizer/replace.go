@@ -14,8 +14,9 @@ var rfc5737Ranges = [3]string{"192.0.2", "198.51.100", "203.0.113"}
 
 // anonymizeText replaces every detected match in text with a deterministic
 // placeholder derived from salt, recording what was found in report.
-func anonymizeText(text string, salt []byte, report *Report) string {
-	matches := findMatches(text)
+// useEntropy additionally enables the noisier entropy-based detectors.
+func anonymizeText(text string, salt []byte, report *Report, useEntropy bool) string {
+	matches := findMatches(text, useEntropy)
 
 	var out []byte
 	last := 0
@@ -41,7 +42,7 @@ func placeholder(m match, salt []byte) string {
 	case categorySSHPublicKey:
 		keyType, _, _ := strings.Cut(m.value, " ")
 		return fmt.Sprintf("%s AAAAREDACTED%s", keyType, digest(salt, m.value, 8))
-	case categorySecret:
+	case categorySecret, categoryEntropySecret:
 		return fmt.Sprintf("REDACTED-%s", digest(salt, m.value, 8))
 	case categoryEmail:
 		return fmt.Sprintf("user-%s@example.com", digest(salt, m.value, 6))

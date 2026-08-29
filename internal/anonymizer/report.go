@@ -34,15 +34,15 @@ type Finding struct {
 // with no occurrences.
 func (r *Report) Findings() []Finding {
 	var findings []Finding
-	for _, d := range detectors {
-		count := r.occurrences[d.category]
+	for _, cat := range categoryOrder {
+		count := r.occurrences[cat]
 		if count == 0 {
 			continue
 		}
 		findings = append(findings, Finding{
-			Category:    string(d.category),
+			Category:    string(cat),
 			Occurrences: count,
-			Distinct:    len(r.distinct[d.category]),
+			Distinct:    len(r.distinct[cat]),
 		})
 	}
 	return findings

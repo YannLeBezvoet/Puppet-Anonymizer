@@ -11,6 +11,7 @@ type Options struct {
 	Output  string // destination for the anonymized copy; ignored when InPlace is true
 	InPlace bool   // transform Source directly instead of writing a copy
 	DryRun  bool   // report findings without writing any output
+	Entropy bool   // also flag high-entropy quoted strings as likely secrets
 }
 
 // Run anonymizes Source according to opts and returns a summary report.
@@ -40,7 +41,7 @@ func Run(opts Options) (*Report, error) {
 			return nil, fmt.Errorf("reading %s: %w", path, err)
 		}
 
-		anonymized := anonymizeText(string(content), salt, report)
+		anonymized := anonymizeText(string(content), salt, report, opts.Entropy)
 		if opts.DryRun {
 			continue
 		}
