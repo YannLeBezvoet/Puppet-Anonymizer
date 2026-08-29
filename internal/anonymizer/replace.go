@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"strings"
 )
 
 // rfc5737Ranges are the IPv4 blocks reserved for documentation (RFC 5737),
@@ -37,6 +38,11 @@ func placeholder(m match, salt []byte) string {
 	switch m.category {
 	case categoryPEMBlock:
 		return "-----BEGIN REDACTED-----\n[removed by puppet-anonymizer]\n-----END REDACTED-----"
+	case categorySSHPublicKey:
+		keyType, _, _ := strings.Cut(m.value, " ")
+		return fmt.Sprintf("%s AAAAREDACTED%s", keyType, digest(salt, m.value, 8))
+	case categorySecret:
+		return fmt.Sprintf("REDACTED-%s", digest(salt, m.value, 8))
 	case categoryEmail:
 		return fmt.Sprintf("user-%s@example.com", digest(salt, m.value, 6))
 	case categoryIPv4:
